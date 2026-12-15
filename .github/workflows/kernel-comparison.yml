@@ -1,0 +1,41 @@
+name: Compare blur and picker kernels
+on:
+  push:
+    branches: [bench/picker-linux]
+permissions:
+  contents: read
+jobs:
+  compare:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: .github/kernel-check
+    env:
+      RUSTUP_TOOLCHAIN: stable
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/kernel-check
+          persist-credentials: false
+      - name: Verify sources and select portable thumbnail paths
+        run: |
+          uname -m
+          lscpu | head -20
+          rustc -Vv
+          bash prepare.sh
+      - name: Check blur crops
+        run: cargo bench --locked --bench crops
+      - name: Compare capture thumbnails
+        run: |
+          cargo bench --locked --bench picker --no-run
+          cpu=$(python3 -c 'import os; print(min(os.sched_getaffinity(0)))')
+          for n in 1 2 3; do
+            taskset -c "$cpu" cargo bench --locked --bench picker >"run-$n.csv"
+          done
+          python3 report.py run-*.csv
+          du -sh target
