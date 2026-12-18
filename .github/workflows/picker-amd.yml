@@ -1,0 +1,35 @@
+name: Compare picker box averaging across x86 CPUs
+on:
+  push:
+    branches: [bench/picker-amd]
+permissions:
+  contents: read
+jobs:
+  compare:
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: .github/kernel-check
+    env:
+      RUSTUP_TOOLCHAIN: stable
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/kernel-check
+          persist-credentials: false
+      - run: |
+          lscpu | grep -E 'Model name|Flags' | cut -c1-200
+          grep -o -w avx2 /proc/cpuinfo | head -1
+          rustc -V
+      - run: |
+          cargo bench --locked --bench compare --no-run
+          bin=$(ls target/release/deps/compare-* | grep -v '\.d$' | head -1)
+          cpu=$(python3 -c 'import os; print(min(os.sched_getaffinity(0)))')
+          for n in 1 2 3; do taskset -c "$cpu" "$bin" 30 >"run-$n.csv"; done
+          echo "CPU: $(lscpu | sed -n 's/Model name: *//p')"
+          python3 med.py run-*.csv

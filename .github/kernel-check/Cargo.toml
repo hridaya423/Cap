@@ -1,0 +1,19 @@
+[package]
+name = "cap-gpui-kernels"
+version = "0.1.0"
+edition = "2024"
+[workspace]
+[dependencies]
+image = { version = "=0.25.10", default-features = false }
+[profile.dev]
+debug = "line-tables-only"
+[profile.dev.package."*"]
+debug = false
+
+[profile.release]
+codegen-units = 1
+lto = "thin"
+
+[[bench]]
+name = "compare"
+harness = false
