@@ -27,8 +27,7 @@ jobs:
           grep -o -w avx2 /proc/cpuinfo | head -1
           rustc -V
       - run: |
-          cargo bench --locked --bench compare --no-run
-          bin=$(ls target/release/deps/compare-* | grep -v '\.d$' | head -1)
+          bin=$(cargo bench --locked --bench compare --no-run --message-format=json | jq -r 'select(.executable != null) | .executable')
           cpu=$(python3 -c 'import os; print(min(os.sched_getaffinity(0)))')
           for n in 1 2 3; do taskset -c "$cpu" "$bin" 30 >"run-$n.csv"; done
           echo "CPU: $(lscpu | sed -n 's/Model name: *//p')"
